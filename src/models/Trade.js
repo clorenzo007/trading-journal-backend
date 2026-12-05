@@ -106,6 +106,21 @@ const TradeSchema = new mongoose.Schema(
     },
 
     // ======================
+    // MODELO (CHECKLIST DE CONFLUENCIAS)
+    // ======================
+    // Sesgo del diario al momento de entrar. Se compara con `direction`
+    // para saber si el trade fue a favor o en contra del sesgo.
+    daily_bias: {
+      type: String,
+      enum: ["Up", "Down", "Neutral"],
+    },
+    // Claves de las confluencias presentes al entrar (ver MODEL_CHECKLIST en el frontend).
+    confluences: {
+      type: [String],
+      default: undefined,
+    },
+
+    // ======================
     // REVIEW SYSTEM
     // ======================
     reviewed: {
@@ -117,6 +132,8 @@ const TradeSchema = new mongoose.Schema(
       score: { type: Number, min: 1, max: 5 },
       followedPlan: Boolean,
       ruleBroken: String,
+      // Errores de ejecución marcados en la revisión (claves de EXECUTION_MISTAKES en el frontend)
+      mistakes: { type: [String], default: undefined },
       lesson: String,
       wouldRepeat: Boolean,
       createdAt: Date,
