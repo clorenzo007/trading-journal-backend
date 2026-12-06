@@ -105,6 +105,29 @@ const TradeSchema = new mongoose.Schema(
       public_id: String,
     },
 
+    // Contexto de mercado antes de la entrada (ej. 15m)
+    contextImage: {
+      url: String,
+      public_id: String,
+    },
+
+    // ======================
+    // FICHA DE OPERACIÓN
+    // ======================
+    timeframe: String, // timeframe de entrada, ej. "30s", "1m", "5m"
+    close_type: {
+      type: String,
+      enum: ["TP", "SL", "BE", "BE positivo", "Parcial", "Manual"],
+    },
+    stage: {
+      type: String,
+      enum: ["Evaluación", "Express", "Fondeada", "Personal", "Backtest"],
+    },
+    // cuentas donde se copió el trade, ej. "100K · 1234"
+    copied_accounts: { type: [String], default: undefined },
+    emotional_state_during: String,
+    emotional_intensity: { type: Number, min: 1, max: 5 },
+
     // ======================
     // MODELO (CHECKLIST DE CONFLUENCIAS)
     // ======================
