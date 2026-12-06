@@ -4,6 +4,8 @@ import {
   uploadReviewImage,
   deleteEntryImage,
   deleteReviewImage,
+  uploadContextImage,
+  deleteContextImage,
 } from "../controllers/tradeImagesController.js";
 
 import auth from "../middleware/authMiddleware.js"; // ✅ CORRECTO
@@ -36,10 +38,17 @@ router.post(
   uploadReviewImage,
 );
 
+router.post(
+  "/trades/:id/context-image",
+  upload.single("image"),
+  uploadContextImage,
+);
+
 // ==========================
 // DELETES
 // ==========================
 router.delete("/trades/:id/entry-image", deleteEntryImage);
 router.delete("/trades/:id/review-image", deleteReviewImage);
+router.delete("/trades/:id/context-image", deleteContextImage);
 
 export default router;

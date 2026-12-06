@@ -136,3 +136,71 @@ export const deleteReviewImage = async (req, res) => {
     res.status(500).json({ error: "Delete failed" });
   }
 };
+
+// ================= CONTEXT IMAGE (higher-timeframe chart) =================
+// Third screenshot of the trade sheet: market context before the entry (e.g. 15m).
+export const uploadContextImage = async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: "No file uploaded" });
+
+    const result = cloudinary.uploader.upload_stream(
+      { folder: "trading-journal/context" },
+      async (error, uploaded) => {
+        if (error) return res.status(500).json({ error: "Cloudinary error" });
+
+        const trade = await Trade.findOne({
+          _id: req.params.id,
+          user: req.user._id,
+        });
+
+        if (!trade) return res.status(404).json({ error: "Trade not found" });
+
+        if (trade.contextImage?.public_id) {
+          try {
+            await cloudinary.uploader.destroy(trade.contextImage.public_id);
+          } catch (err) {
+            console.error("OLD IMAGE DELETE ERROR:", err);
+          }
+        }
+
+        trade.contextImage = {
+          url: uploaded.secure_url,
+          public_id: uploaded.public_id,
+        };
+
+        await trade.save();
+        res.json(trade);
+      },
+    );
+
+    result.end(req.file.buffer);
+  } catch (err) {
+    console.error("CONTEXT UPLOAD ERROR:", err);
+    res.status(500).json({ error: "Upload failed" });
+  }
+};
+
+export const deleteContextImage = async (req, res) => {
+  try {
+    const trade = await Trade.findOne({
+      _id: req.params.id,
+      user: req.user._id,
+      account: req.account._id,
+    });
+
+    if (!trade || !trade.contextImage?.url)
+      return res.status(404).json({ error: "No context image found" });
+
+    if (trade.contextImage.public_id) {
+      await cloudinary.uploader.destroy(trade.contextImage.public_id);
+    }
+
+    trade.contextImage = undefined;
+    await trade.save();
+
+    res.json(trade);
+  } catch (err) {
+    console.error("DELETE CONTEXT IMAGE ERROR:", err);
+    res.status(500).json({ error: "Delete failed" });
+  }
+};
