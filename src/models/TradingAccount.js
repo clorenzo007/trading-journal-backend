@@ -10,7 +10,7 @@ const tradingAccountSchema = new mongoose.Schema(
 
     accountType: {
       type: String,
-      enum: ["real", "demo", "fondeo"],
+      enum: ["real", "demo", "fondeo", "evaluacion"],
       default: "real",
     },
 
