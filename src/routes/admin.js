@@ -1,5 +1,6 @@
 import express from "express";
 import User from "../models/User.js";
+import TradingAccount from "../models/TradingAccount.js";
 import auth from "../middleware/authMiddleware.js";
 import { requireAdmin } from "../middleware/admin.js";
 import {
@@ -28,10 +29,52 @@ const router = express.Router();
 router.use(auth);
 router.use("/users", requireAdmin);
 
-// listar usuarios
+// listar usuarios (cada uno con sus cuentas de trading y el estado de cada una)
 router.get("/users", async (req, res) => {
-  const users = await User.find().select("-password").sort({ createdAt: -1 });
-  res.json(users);
+  try {
+    const users = await User.find().select("-password").sort({ createdAt: -1 }).lean();
+    const accounts = await TradingAccount.find({ userId: { $in: users.map((u) => u._id) } })
+      .select("userId name accountType provider status createdAt")
+      .sort({ createdAt: 1 })
+      .lean();
+
+    const byUser = new Map();
+    for (const a of accounts) {
+      const key = String(a.userId);
+      if (!byUser.has(key)) byUser.set(key, []);
+      byUser.get(key).push({
+        _id: a._id,
+        name: a.name,
+        accountType: a.accountType,
+        provider: a.provider,
+        status: a.status,
+      });
+    }
+
+    res.json(users.map((u) => ({ ...u, accounts: byUser.get(String(u._id)) || [] })));
+  } catch (err) {
+    console.error("LIST USERS ERROR:", err);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// eliminar todos los usuarios que no tienen ninguna cuenta de trading asociada
+// (cuentas archivadas cuentan como asociadas). Nunca borra al admin que lo pide.
+router.delete("/users/without-accounts", async (req, res) => {
+  try {
+    const withAccounts = await TradingAccount.distinct("userId");
+    const filter = {
+      _id: { $nin: [...withAccounts, req.user._id] },
+    };
+    const orphans = await User.find(filter).select("email").lean();
+    if (orphans.length === 0) return res.json({ deleted: 0, emails: [] });
+
+    const result = await User.deleteMany({ _id: { $in: orphans.map((u) => u._id) } });
+    res.json({ deleted: result.deletedCount, emails: orphans.map((u) => u.email) });
+  } catch (err) {
+    console.error("DELETE USERS WITHOUT ACCOUNTS ERROR:", err);
+    res.status(500).json({ error: "Server error" });
+  }
 });
 
 // crear usuario (admin)
