@@ -6,6 +6,7 @@ import {
   activateAccount,
   updateAccount,
   archiveAccount,
+  deleteAccounts,
 } from "../controllers/accountController.js";
 
 const router = express.Router();
@@ -20,5 +21,7 @@ router.post("/", protect, createAccount);
 router.put("/:id/activate", protect, activateAccount);
 router.put("/:id", protect, updateAccount);
 router.patch("/:id/archive", protect, archiveAccount);
+router.post("/delete", protect, deleteAccounts);
+router.delete("/:id", protect, deleteAccounts);
 
 export default router;

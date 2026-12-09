@@ -1,6 +1,7 @@
 import express from "express";
 import User from "../models/User.js";
 import TradingAccount from "../models/TradingAccount.js";
+import { deleteUsersCascade } from "../services/cleanup.js";
 import auth from "../middleware/authMiddleware.js";
 import { requireAdmin } from "../middleware/admin.js";
 import {
@@ -69,8 +70,8 @@ router.delete("/users/without-accounts", async (req, res) => {
     const orphans = await User.find(filter).select("email").lean();
     if (orphans.length === 0) return res.json({ deleted: 0, emails: [] });
 
-    const result = await User.deleteMany({ _id: { $in: orphans.map((u) => u._id) } });
-    res.json({ deleted: result.deletedCount, emails: orphans.map((u) => u.email) });
+    const result = await deleteUsersCascade(orphans.map((u) => u._id));
+    res.json({ deleted: result.users, emails: orphans.map((u) => u.email) });
   } catch (err) {
     console.error("DELETE USERS WITHOUT ACCOUNTS ERROR:", err);
     res.status(500).json({ error: "Server error" });
@@ -156,10 +157,17 @@ router.delete("/users/:id", async (req, res) => {
     return res.status(400).json({ error: "Cannot delete yourself" });
   }
 
-  const user = await User.findByIdAndDelete(req.params.id);
-  if (!user) return res.status(404).json({ error: "User not found" });
+  try {
+    const user = await User.findById(req.params.id).select("_id");
+    if (!user) return res.status(404).json({ error: "User not found" });
 
-  res.json({ message: "User deleted successfully" });
+    // borra también sus cuentas, trades, imágenes y listas
+    await deleteUsersCascade([user._id]);
+    res.json({ message: "User deleted successfully" });
+  } catch (err) {
+    console.error("DELETE USER ERROR:", err);
+    res.status(500).json({ error: "Server error" });
+  }
 });
 
 // ==========================
