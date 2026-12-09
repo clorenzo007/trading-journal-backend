@@ -4,6 +4,7 @@ import {
   getAccounts,
   createAccount,
   activateAccount,
+  deactivateAccount,
   updateAccount,
   archiveAccount,
   deleteAccounts,
@@ -19,6 +20,7 @@ const router = express.Router();
 router.get("/", protect, getAccounts);
 router.post("/", protect, createAccount);
 router.put("/:id/activate", protect, activateAccount);
+router.put("/:id/deactivate", protect, deactivateAccount);
 router.put("/:id", protect, updateAccount);
 router.patch("/:id/archive", protect, archiveAccount);
 router.post("/delete", protect, deleteAccounts);

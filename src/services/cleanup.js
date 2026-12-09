@@ -36,7 +36,6 @@ async function destroyImages(publicIds) {
 
 /**
  * Borra las cuentas indicadas del usuario, con sus trades (e imágenes) y días sin trade.
- * Si se borró la cuenta activa, activa la cuenta no archivada más antigua que quede.
  * Devuelve las cuentas borradas y cuántos trades se fueron con ellas.
  */
 export async function deleteAccountsCascade(userId, accountIds) {
@@ -54,17 +53,6 @@ export async function deleteAccountsCascade(userId, accountIds) {
   await NoTradeDay.deleteMany({ account: { $in: ids } });
   await TradingAccount.deleteMany({ _id: { $in: ids } });
   await destroyImages(tradeImageIds(trades));
-
-  if (accounts.some((a) => a.status === "active")) {
-    const stillActive = await TradingAccount.exists({ userId, status: "active" });
-    if (!stillActive) {
-      const next = await TradingAccount.findOne({ userId, status: "inactive" }).sort({ createdAt: 1 });
-      if (next) {
-        next.status = "active";
-        await next.save();
-      }
-    }
-  }
 
   return {
     accounts: accounts.map((a) => ({ _id: a._id, name: a.name })),

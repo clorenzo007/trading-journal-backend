@@ -27,8 +27,6 @@ export const createAccount = async (req, res) => {
     const name = (req.body.name || "").trim();
     if (!name) return res.status(400).json({ error: "Name required" });
 
-    const count = await TradingAccount.countDocuments({ userId: req.user.id });
-
     const creationDate = req.body.creationDate ? new Date(req.body.creationDate) : undefined;
     const meltingDate = req.body.meltingDate ? new Date(req.body.meltingDate) : undefined;
 
@@ -42,7 +40,7 @@ export const createAccount = async (req, res) => {
       initialBalance: req.body.initialBalance || 0,
       creationDate,
       meltingDate,
-      status: count === 0 ? "active" : "inactive", // 🔥 clave
+      status: "active", // las cuentas nuevas arrancan activas; puede haber varias
     });
 
     return res.json(account);
@@ -56,42 +54,32 @@ export const createAccount = async (req, res) => {
 };
 
 // =========================
-// ACTIVATE ACCOUNT (ATOMIC)
+// CAMBIAR ESTADO DE UNA CUENTA
+// Un usuario puede tener varias cuentas activas a la vez (demo, real, fondeada,
+// backtesting...). Cambiar el estado de una cuenta NO toca las demás.
+// Cuál cuenta está "en uso" lo decide el frontend (header x-account-id).
 // =========================
-export const activateAccount = async (req, res) => {
-  const session = await mongoose.startSession();
+const setStatus = (status, errorMsg) => async (req, res) => {
   try {
-    const { id } = req.params;
-
-    await session.withTransaction(async () => {
-      await TradingAccount.updateMany(
-        { userId: req.user.id },
-        { $set: { status: "inactive" } },
-        { session },
-      );
-
-      const updated = await TradingAccount.findOneAndUpdate(
-        { _id: id, userId: req.user.id },
-        { $set: { status: "active" } },
-        { new: true, session },
-      );
-
-      if (!updated) throw new Error("Account not found");
-    });
-
-    const active = await TradingAccount.findOne({
-      userId: req.user.id,
-      status: "active",
-    });
-
-    return res.json(active);
+    const updated = await TradingAccount.findOneAndUpdate(
+      { _id: req.params.id, userId: req.user.id },
+      { $set: { status } },
+      { new: true, runValidators: true },
+    );
+    if (!updated) return res.status(404).json({ error: "Account not found" });
+    return res.json(updated);
   } catch (err) {
-    console.error("ACTIVATE ERROR:", err);
-    return res.status(500).json({ error: "Error activating account" });
-  } finally {
-    session.endSession();
+    console.error(`SET STATUS ${status} ERROR:`, err);
+    if (err?.code === 11000) {
+      // ya hay otra cuenta no archivada con el mismo nombre
+      return res.status(400).json({ error: "Account already exists" });
+    }
+    return res.status(500).json({ error: errorMsg });
   }
 };
+
+export const activateAccount = setStatus("active", "Error activating account");
+export const deactivateAccount = setStatus("inactive", "Error deactivating account");
 
 // =========================
 // UPDATE ACCOUNT
@@ -127,24 +115,7 @@ export const updateAccount = async (req, res) => {
 // =========================
 // ARCHIVE ACCOUNT
 // =========================
-export const archiveAccount = async (req, res) => {
-  try {
-    const { id } = req.params;
-
-    const updated = await TradingAccount.findOneAndUpdate(
-      { _id: id, userId: req.user.id },
-      { $set: { status: "archived" } },
-      { new: true },
-    );
-
-    if (!updated) return res.status(404).json({ error: "Account not found" });
-
-    return res.json(updated);
-  } catch (err) {
-    console.error("ARCHIVE ACCOUNT ERROR:", err);
-    return res.status(500).json({ error: "Error archiving account" });
-  }
-};
+export const archiveAccount = setStatus("archived", "Error archiving account");
 
 // =========================
 // DELETE ACCOUNTS (una o varias, con sus trades)
