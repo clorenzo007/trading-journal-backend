@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { deleteAccountsCascade } from "../services/cleanup.js";
 import TradingAccount from "../models/TradingAccount.js";
 
 // =========================
@@ -142,5 +143,31 @@ export const archiveAccount = async (req, res) => {
   } catch (err) {
     console.error("ARCHIVE ACCOUNT ERROR:", err);
     return res.status(500).json({ error: "Error archiving account" });
+  }
+};
+
+// =========================
+// DELETE ACCOUNTS (una o varias, con sus trades)
+// DELETE /accounts/:id   o   POST /accounts/delete { ids: [...] }
+// =========================
+export const deleteAccounts = async (req, res) => {
+  try {
+    const ids = req.params.id ? [req.params.id] : req.body?.ids;
+    if (!Array.isArray(ids) || ids.length === 0) {
+      return res.status(400).json({ error: "No IDs provided" });
+    }
+    if (!ids.every((id) => mongoose.Types.ObjectId.isValid(String(id)))) {
+      return res.status(400).json({ error: "Invalid account id" });
+    }
+
+    const result = await deleteAccountsCascade(req.user._id, ids);
+    if (result.accounts.length === 0) {
+      return res.status(404).json({ error: "Account not found" });
+    }
+
+    return res.json({ deleted: result.accounts.length, accounts: result.accounts, trades: result.trades });
+  } catch (err) {
+    console.error("DELETE ACCOUNTS ERROR:", err);
+    return res.status(500).json({ error: "Error deleting accounts" });
   }
 };
