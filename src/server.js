@@ -12,6 +12,7 @@ import adminRoutes from "./routes/admin.js";
 import setupRoutes from "./routes/setup.js";
 import conceptRoutes from "./routes/concept.js";
 import noTradeDayRoutes from "./routes/noTradeDays.js";
+import referenceRoutes from "./routes/references.js";
 import mongoose from "mongoose";
 
 dotenv.config();
@@ -83,6 +84,7 @@ app.use("/admin", adminRoutes);
 app.use("/setups", setupRoutes);
 app.use("/concepts", conceptRoutes);
 app.use("/no-trade-days", noTradeDayRoutes);
+app.use("/references", referenceRoutes);
 app.use("/", uploadRoutes);
 
 // ================= START =================
