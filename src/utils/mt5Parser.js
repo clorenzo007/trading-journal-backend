@@ -53,6 +53,115 @@ const parseDate = (d) => {
   return `${Y}-${M}-${D}T${H}:${min}`;
 };
 
+/** Thrown when the file is not a format the importer understands. */
+export class ImportFormatError extends Error {}
+
+const lowerRow = (row) => (row || []).map((c) => String(c ?? "").toLowerCase().trim());
+
+const isFxReplayHeader = (row) => {
+  const h = lowerRow(row);
+  return h.includes("trade id") && h.includes("side") && h.some((c) => c.startsWith("entry date"));
+};
+
+/**
+ * "2025-01-24T14:44:59.000Z" (UTC) -> "2025-01-24T09:44" in New York time,
+ * the app's convention for stored entry/exit dates.
+ */
+const utcToNewYork = (value) => {
+  if (value === undefined || value === null || value === "") return null;
+  let date;
+  if (typeof value === "number") date = new Date(Math.round((value - 25569) * 864e5));
+  else {
+    const str = String(value).trim();
+    // Without a zone marker the column is still UTC
+    date = new Date(/[zZ]|[+-]\d{2}:?\d{2}$/.test(str) ? str : `${str.replace(" ", "T")}Z`);
+  }
+  if (isNaN(date.getTime())) return null;
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/New_York", hourCycle: "h23",
+      year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+    }).formatToParts(date).map((x) => [x.type, x.value]),
+  );
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+};
+
+const toNum = (val) => {
+  if (val === undefined || val === null || val === "") return null;
+  if (typeof val === "number") return val;
+  const n = parseFloat(String(val).replace(/[$\s]/g, "").replace(/,/g, ""));
+  return isNaN(n) ? null : n;
+};
+
+/**
+ * Parses the rows of an FX Replay CSV export. Only closed trades are kept
+ * (canceled or open orders have no exit or result).
+ */
+const parseFxReplayRows = (header, rows) => {
+  const h = lowerRow(header);
+  const col = (...names) => {
+    for (const n of names) {
+      const i = h.indexOf(n);
+      if (i !== -1) return i;
+    }
+    return h.findIndex((c) => names.some((n) => c.startsWith(n)));
+  };
+  const idx = {
+    id: col("trade id"),
+    symbol: col("symbol"),
+    side: col("side"),
+    entryDate: col("entry date (utc)", "entry date"),
+    entryPrice: col("entry price"),
+    exitDate: col("exit date (utc)", "exit date"),
+    exitPrice: col("exit price"),
+    size: col("size"),
+    sl: col("stop loss"),
+    tp: col("take profit"),
+    net: col("net p&l"),
+    gross: col("gross p&l"),
+    status: col("status"),
+  };
+  const get = (row, i) => (i === -1 ? undefined : row[i]);
+
+  return rows
+    .map((row) => {
+      if (!row || !row.length) return null;
+      const status = String(get(row, idx.status) ?? "").trim().toUpperCase();
+      if (status && status !== "CLOSED") return null;
+
+      const rawSymbol = String(get(row, idx.symbol) ?? "").trim();
+      const entryDate = utcToNewYork(get(row, idx.entryDate));
+      const exitDate = utcToNewYork(get(row, idx.exitDate));
+      if (!rawSymbol || !entryDate || !exitDate) return null;
+
+      // "CME_MINI:MNQ" -> "MNQ", "OANDA:NAS100USD" -> "NAS100USD"
+      const symbol = rawSymbol.split(":").pop().toUpperCase();
+      const side = String(get(row, idx.side) ?? "").trim().toLowerCase();
+      const pl = toNum(get(row, idx.net)) ?? toNum(get(row, idx.gross)) ?? 0;
+      const id = String(get(row, idx.id) ?? "").trim();
+
+      return {
+        symbol,
+        direction: side.startsWith("s") ? "Short" : "Long",
+        entry_date: entryDate,
+        entry_price: toNum(get(row, idx.entryPrice)) ?? 0,
+        position_size: toNum(get(row, idx.size)) ?? 0,
+        stop_loss: toNum(get(row, idx.sl)) ?? 0,
+        take_profit: toNum(get(row, idx.tp)),
+        risk_percent: 0,
+
+        exit_date: exitDate,
+        exit_price: toNum(get(row, idx.exitPrice)) ?? 0,
+        profit_loss: pl,
+        outcome: pl > 0.01 ? "Win" : pl < -0.01 ? "Loss" : "Break-even",
+
+        external_id: id ? `fxreplay_${id}` : `fxreplay_${symbol}_${entryDate}_${exitDate}`,
+        source: "fxreplay",
+      };
+    })
+    .filter(Boolean);
+};
+
 /**
  * Parses an MT5 report (CSV or XLSX) and returns an array of trade objects.
  * 
@@ -73,6 +182,10 @@ export const parseMT5File = (buffer) => {
   // Convert sheet to JSON array of arrays (header: 1)
   const data = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
 
+  // FX Replay export ("Trade ID, Session, Symbol, Side, Entry date (UTC), ...")
+  const fxIndex = data.findIndex((row) => isFxReplayHeader(row));
+  if (fxIndex !== -1) return parseFxReplayRows(data[fxIndex], data.slice(fxIndex + 1));
+
   // Find the header row (the one containing "Symbol" and one of the other columns)
   let headerIndex = -1;
   for (let i = 0; i < data.length; i++) {
@@ -90,8 +203,9 @@ export const parseMT5File = (buffer) => {
   }
 
   if (headerIndex === -1) {
-    console.error("MT5 Parser: Could not find header row");
-    return [];
+    throw new ImportFormatError(
+      "No se reconoció el formato del archivo. Se aceptan reportes de MT5 y exportaciones CSV de FX Replay.",
+    );
   }
 
   const header = data[headerIndex];

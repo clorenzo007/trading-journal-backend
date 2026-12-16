@@ -1,5 +1,5 @@
 import Trade from "../models/Trade.js";
-import { parseMT5File } from "../utils/mt5Parser.js";
+import { parseMT5File, ImportFormatError } from "../utils/mt5Parser.js";
 
 // =========================
 // IMPORT MT5 TRADES
@@ -20,7 +20,13 @@ export const importMT5 = async (req, res) => {
     }
 
     // Parse the file (using the memory buffer)
-    const rows = parseMT5File(req.file.buffer);
+    let rows;
+    try {
+      rows = parseMT5File(req.file.buffer);
+    } catch (err) {
+      if (err instanceof ImportFormatError) return res.status(400).json({ error: err.message });
+      throw err;
+    }
 
     let imported = 0;
     let skipped = 0;
@@ -59,8 +65,8 @@ export const importMT5 = async (req, res) => {
           outcome: row.outcome,
 
           external_id: row.external_id,
-          source: "mt5",
-          strategy_type: "MT5 Import",
+          source: row.source || "mt5",
+          strategy_type: row.source === "fxreplay" ? "FX Replay Import" : "MT5 Import",
           pattern: "N/A",
         });
 
