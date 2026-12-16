@@ -43,6 +43,11 @@ app.use(
         return callback(null, true);
       }
 
+      // Previews of the project after renaming it to "trading-journal"
+      if (/^https:\/\/trading-journal-[a-z0-9-]+-charly007s-projects\.vercel\.app$/.test(origin)) {
+        return callback(null, true);
+      }
+
       if (allowedOrigins.includes(origin)) return callback(null, true);
       return callback(new Error("Not allowed by CORS"));
     },
