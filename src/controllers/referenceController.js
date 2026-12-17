@@ -1,26 +1,29 @@
 import cloudinary from "../config/cloudinary.js";
 import ReferenceItem, { REFERENCE_CATEGORIES } from "../models/ReferenceItem.js";
+import { parseEnglishVersion, REFERENCE_EN_FIELDS } from "../utils/englishVersion.js";
 
 // Material inicial (lo que estaba en el journal). Se carga sólo a pedido, desde Setup.
 const DEFAULT_ITEMS = {
   book: [
-    { title: "Hábitos Atómicos", author: "James Clear" },
+    { title: "Hábitos Atómicos", author: "James Clear", en: { title: "Atomic Habits" } },
     { title: "Trading al Día", author: "Emilio Ruiz" },
-    { title: "El poder del ahora", author: "Eckhart Tolle" },
-    { title: "El monje que vendió su Ferrari", author: "Robin Sharma" },
+    { title: "El poder del ahora", author: "Eckhart Tolle", en: { title: "The Power of Now" } },
+    { title: "El monje que vendió su Ferrari", author: "Robin Sharma", en: { title: "The Monk Who Sold His Ferrari" } },
     { title: "Despierta tu Héroe Interior", author: "Víctor Hugo Manzanilla" },
-    { title: "Piense y hágase Rico", author: "Napoleon Hill" },
-    { title: "Deja de ser tú", author: "Joe Dispenza" },
+    { title: "Piense y hágase Rico", author: "Napoleon Hill", en: { title: "Think and Grow Rich" } },
+    { title: "Deja de ser tú", author: "Joe Dispenza", en: { title: "Breaking the Habit of Being Yourself" } },
   ],
   site: [
     {
       title: "Forex Factory",
       description: "Calendario económico",
+      en: { description: "Economic calendar" },
       url: "https://www.forexfactory.com/calendar",
     },
     {
       title: "Myfxbook",
       description: "Calculadora del tamaño de la posición",
+      en: { description: "Position size calculator" },
       url: "https://www.myfxbook.com/es/forex-calculators/position-size",
     },
   ],
@@ -69,6 +72,7 @@ function pickFields(body) {
     if (body[key] !== undefined) data[key] = body[key];
   }
   if (data.order !== undefined) data.order = Number(data.order) || 0;
+  if (body.en !== undefined) data.en = parseEnglishVersion(body.en, REFERENCE_EN_FIELDS);
   return data;
 }
 

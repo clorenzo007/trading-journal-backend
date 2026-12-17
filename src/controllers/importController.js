@@ -17,12 +17,18 @@ const validZone = (tz) => {
 /**
  * Parses the file in the format of the source the user picked. Throws
  * ImportFormatError (shown to the user) when the file doesn't match it.
+ * Messages are English keys the frontend translates; `code` and `vars`
+ * let it build the mismatch message in the user's language.
  */
 const parseBySource = (buffer, source, timeZone) => {
   const mismatch = (detected) =>
-    new ImportFormatError(
-      `El archivo no parece una exportación de ${SOURCES[source]}` +
-        (detected ? `: parece de ${SOURCES[detected]}. Elegí ese origen y volvé a importar.` : "."),
+    Object.assign(
+      new ImportFormatError(
+        detected
+          ? `The file doesn't look like a ${SOURCES[source]} export; it looks like ${SOURCES[detected]}. Pick that source and import again.`
+          : `The file doesn't look like a ${SOURCES[source]} export.`,
+      ),
+      { code: "IMPORT_SOURCE_MISMATCH", vars: { expected: SOURCES[source], detected: detected ? SOURCES[detected] : null } },
     );
   const isTopstepX = () => parseTopstepXFile(buffer, { timeZone }) !== null;
 
@@ -69,10 +75,12 @@ export const importMT5 = async (req, res) => {
     let rows;
     try {
       const source = String(req.body?.source || "").toLowerCase();
-      if (source && !SOURCES[source]) return res.status(400).json({ error: "Origen de importación no válido." });
+      if (source && !SOURCES[source]) return res.status(400).json({ error: "Invalid import source" });
       rows = parseBySource(req.file.buffer, source, validZone(req.body?.timezone));
     } catch (err) {
-      if (err instanceof ImportFormatError) return res.status(400).json({ error: err.message });
+      if (err instanceof ImportFormatError) {
+        return res.status(400).json({ error: err.message, ...(err.code && { code: err.code, vars: err.vars }) });
+      }
       throw err;
     }
 

@@ -34,6 +34,11 @@ const SetupSchema = new mongoose.Schema(
       url: String,
       public_id: String,
     },
+    // English version of title and description (shown when the app is in English)
+    en: {
+      title: { type: String, trim: true },
+      description: { type: String, trim: true },
+    },
     // Sort order for display
     order: {
       type: Number,
