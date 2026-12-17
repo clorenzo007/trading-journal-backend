@@ -1,5 +1,51 @@
 import Trade from "../models/Trade.js";
-import { parseMT5File, ImportFormatError } from "../utils/mt5Parser.js";
+import { parseMT5File, parseFxReplayFile, looksLikeFxReplay, ImportFormatError } from "../utils/mt5Parser.js";
+import { parseTopstepXFile } from "../utils/topstepxParser.js";
+
+const SOURCES = { mt5: "MT5", fxreplay: "FX Replay", topstepx: "TopstepX" };
+
+/** The browser's IANA zone, if valid; used for files whose times carry no offset. */
+const validZone = (tz) => {
+  try {
+    if (tz) new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    return tz || undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Parses the file in the format of the source the user picked. Throws
+ * ImportFormatError (shown to the user) when the file doesn't match it.
+ */
+const parseBySource = (buffer, source, timeZone) => {
+  const mismatch = (detected) =>
+    new ImportFormatError(
+      `El archivo no parece una exportación de ${SOURCES[source]}` +
+        (detected ? `: parece de ${SOURCES[detected]}. Elegí ese origen y volvé a importar.` : "."),
+    );
+  const isTopstepX = () => parseTopstepXFile(buffer, { timeZone }) !== null;
+
+  if (source === "topstepx") {
+    const rows = parseTopstepXFile(buffer, { timeZone });
+    if (rows === null) throw mismatch(looksLikeFxReplay(buffer) ? "fxreplay" : null);
+    return rows;
+  }
+  if (source === "fxreplay") {
+    const rows = parseFxReplayFile(buffer);
+    if (rows === null) throw mismatch(isTopstepX() ? "topstepx" : null);
+    return rows;
+  }
+  if (source === "mt5") {
+    if (looksLikeFxReplay(buffer)) throw mismatch("fxreplay");
+    if (isTopstepX()) throw mismatch("topstepx");
+    return parseMT5File(buffer);
+  }
+  // No source (older clients): detect MT5 / FX Replay as before
+  return parseMT5File(buffer);
+};
+
+const STRATEGY_LABEL = { mt5: "MT5 Import", fxreplay: "FX Replay Import", topstepx: "TopstepX Import" };
 
 // =========================
 // IMPORT MT5 TRADES
@@ -22,7 +68,9 @@ export const importMT5 = async (req, res) => {
     // Parse the file (using the memory buffer)
     let rows;
     try {
-      rows = parseMT5File(req.file.buffer);
+      const source = String(req.body?.source || "").toLowerCase();
+      if (source && !SOURCES[source]) return res.status(400).json({ error: "Origen de importación no válido." });
+      rows = parseBySource(req.file.buffer, source, validZone(req.body?.timezone));
     } catch (err) {
       if (err instanceof ImportFormatError) return res.status(400).json({ error: err.message });
       throw err;
@@ -46,6 +94,20 @@ export const importMT5 = async (req, res) => {
           }
         }
 
+        // Same trade already entered by hand (no external id): same symbol,
+        // side, entry minute and entry price in this account
+        const sameTrade = await Trade.findOne({
+          account: account._id,
+          symbol: row.symbol,
+          direction: row.direction,
+          entry_date: row.entry_date,
+          entry_price: row.entry_price,
+        });
+        if (sameTrade) {
+          skipped++;
+          continue;
+        }
+
         await Trade.create({
           user: req.user.id,
           account: account._id,
@@ -63,10 +125,11 @@ export const importMT5 = async (req, res) => {
           exit_price: row.exit_price,
           profit_loss: row.profit_loss,
           outcome: row.outcome,
+          ...(row.review_notes && { review_notes: row.review_notes }),
 
           external_id: row.external_id,
           source: row.source || "mt5",
-          strategy_type: row.source === "fxreplay" ? "FX Replay Import" : "MT5 Import",
+          strategy_type: STRATEGY_LABEL[row.source] || "MT5 Import",
           pattern: "N/A",
         });
 
