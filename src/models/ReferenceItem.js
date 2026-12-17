@@ -42,6 +42,12 @@ const ReferenceItemSchema = new mongoose.Schema(
       type: String,
       trim: true,
     },
+    // Versión en inglés (se muestra con la app en inglés); los archivos no se traducen
+    en: {
+      title: { type: String, trim: true },
+      author: { type: String, trim: true },
+      description: { type: String, trim: true },
+    },
     // Portada o miniatura
     cover: FileSchema,
     // Archivo adjunto (por ejemplo el PDF de un libro)

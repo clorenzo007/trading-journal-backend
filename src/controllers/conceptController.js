@@ -1,3 +1,4 @@
+import { parseEnglishVersion, CONCEPT_EN_FIELDS } from "../utils/englishVersion.js";
 import cloudinary from "../config/cloudinary.js";
 import Concept from "../models/Concept.js";
 
@@ -24,6 +25,8 @@ export const createConcept = async (req, res) => {
       user: req.user._id,
       images: [], 
     };
+
+    if (conceptData.en !== undefined) conceptData.en = parseEnglishVersion(conceptData.en, CONCEPT_EN_FIELDS);
 
     // Handle files if items is an array of strings in body it might need parsing
     if (typeof conceptData.items === 'string') {
@@ -75,6 +78,8 @@ export const createConcept = async (req, res) => {
 export const updateConcept = async (req, res) => {
   try {
     let conceptData = { ...req.body };
+
+    if (conceptData.en !== undefined) conceptData.en = parseEnglishVersion(conceptData.en, CONCEPT_EN_FIELDS);
 
     // Handle items parsing
     if (typeof conceptData.items === 'string') {

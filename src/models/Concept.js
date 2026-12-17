@@ -47,6 +47,14 @@ const ConceptSchema = new mongoose.Schema(
         public_id: String,
       }
     ],
+    // English version of the texts above (shown when the app is in English)
+    en: {
+      title: { type: String, trim: true },
+      subtitle: { type: String, trim: true },
+      description: { type: String, trim: true },
+      items: [{ type: String, trim: true }],
+      note: { type: String, trim: true },
+    },
     // Display order
     order: {
       type: Number,

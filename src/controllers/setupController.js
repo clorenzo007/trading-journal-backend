@@ -1,3 +1,4 @@
+import { parseEnglishVersion, SETUP_EN_FIELDS } from "../utils/englishVersion.js";
 import Setup from "../models/Setup.js";
 import cloudinary from "../config/cloudinary.js";
 
@@ -19,6 +20,7 @@ export const createSetup = async (req, res) => {
   try {
     const setup = new Setup({
       ...req.body,
+      ...(req.body.en !== undefined && { en: parseEnglishVersion(req.body.en, SETUP_EN_FIELDS) }),
       user: req.user._id,
     });
 
@@ -66,11 +68,9 @@ export const createSetup = async (req, res) => {
 // ================= UPDATE SETUP =================
 export const updateSetup = async (req, res) => {
   try {
-    const setup = await Setup.findOneAndUpdate(
-      { _id: req.params.id },
-      req.body,
-      { new: true }
-    );
+    const data = { ...req.body };
+    if (data.en !== undefined) data.en = parseEnglishVersion(data.en, SETUP_EN_FIELDS);
+    const setup = await Setup.findOneAndUpdate({ _id: req.params.id }, data, { new: true });
     if (!setup) return res.status(404).json({ error: "Setup not found" });
     res.json(setup);
   } catch (err) {
