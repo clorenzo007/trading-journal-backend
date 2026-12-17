@@ -167,6 +167,19 @@ const TradeSchema = new mongoose.Schema(
     // ======================
     external_id: { type: String, index: true },
     source: { type: String, default: "manual" },
+
+    // ======================
+    // REVISIÓN (comentarios del admin/mentor y respuestas del trader)
+    // ======================
+    comments: [
+      {
+        author: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+        authorEmail: { type: String },
+        authorRole: { type: String, enum: ["admin", "user"] },
+        text: { type: String, required: true, trim: true, maxlength: 4000 },
+        createdAt: { type: Date, default: Date.now },
+      },
+    ],
   },
   { timestamps: true },
 );
