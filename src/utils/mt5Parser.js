@@ -220,7 +220,7 @@ export const parseMT5File = (buffer) => {
 
   if (headerIndex === -1) {
     throw new ImportFormatError(
-      "No se reconoció el formato del archivo. Se aceptan reportes de MT5 y exportaciones CSV de FX Replay.",
+      "Unrecognized file format. Supported: TopstepX, FX Replay and MT5 exports.",
     );
   }
 
