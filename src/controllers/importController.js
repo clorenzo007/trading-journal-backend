@@ -20,7 +20,7 @@ const validZone = (tz) => {
  * Messages are English keys the frontend translates; `code` and `vars`
  * let it build the mismatch message in the user's language.
  */
-const parseBySource = (buffer, source, timeZone) => {
+const parseBySource = (buffer, source, timeZone, riskUsd) => {
   const mismatch = (detected) =>
     Object.assign(
       new ImportFormatError(
@@ -33,7 +33,7 @@ const parseBySource = (buffer, source, timeZone) => {
   const isTopstepX = () => parseTopstepXFile(buffer, { timeZone }) !== null;
 
   if (source === "topstepx") {
-    const rows = parseTopstepXFile(buffer, { timeZone });
+    const rows = parseTopstepXFile(buffer, { timeZone, riskUsd });
     if (rows === null) throw mismatch(looksLikeFxReplay(buffer) ? "fxreplay" : null);
     return rows;
   }
@@ -76,7 +76,8 @@ export const importMT5 = async (req, res) => {
     try {
       const source = String(req.body?.source || "").toLowerCase();
       if (source && !SOURCES[source]) return res.status(400).json({ error: "Invalid import source" });
-      rows = parseBySource(req.file.buffer, source, validZone(req.body?.timezone));
+      const riskUsd = Number(req.body?.risk_usd);
+      rows = parseBySource(req.file.buffer, source, validZone(req.body?.timezone), riskUsd > 0 ? riskUsd : undefined);
     } catch (err) {
       if (err instanceof ImportFormatError) {
         return res.status(400).json({ error: err.message, ...(err.code && { code: err.code, vars: err.vars }) });
@@ -127,7 +128,11 @@ export const importMT5 = async (req, res) => {
           position_size: row.position_size,
           stop_loss: row.stop_loss,
           take_profit: row.take_profit, // Save take_profit
-          risk_percent: row.risk_percent || 0,
+          // Planned dollar risk as a % of the account's initial balance
+          risk_percent:
+            row.risk_usd && account.initialBalance > 0
+              ? Math.round((row.risk_usd / account.initialBalance) * 10000) / 100
+              : row.risk_percent || 0,
 
           exit_date: row.exit_date,
           exit_price: row.exit_price,
