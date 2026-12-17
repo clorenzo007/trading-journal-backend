@@ -112,6 +112,26 @@ export const parseTopstepXDate = (value, timeZone) => {
   return toNewYork(ms);
 };
 
+// Dollars per point per contract, to turn a dollar risk into a stop distance
+const POINT_VALUE = {
+  MNQ: 2, NQ: 20, MES: 5, ES: 50, M2K: 5, RTY: 50, MYM: 0.5, YM: 5,
+  MGC: 10, GC: 100, MCL: 100, CL: 1000, SIL: 1000, SI: 5000, MBT: 0.1, MET: 0.1,
+};
+const TICK = { MNQ: 0.25, NQ: 0.25, MES: 0.25, ES: 0.25, M2K: 0.1, RTY: 0.1, MYM: 1, YM: 1, MGC: 0.1, GC: 0.1, MCL: 0.01, CL: 0.01 };
+
+/**
+ * Stop loss for a planned dollar risk: entry -/+ risk / (point value x size),
+ * rounded to the contract's tick. null when the symbol's point value is unknown.
+ */
+export const stopFromRisk = ({ symbol, direction, entry_price, position_size }, riskUsd) => {
+  const pv = POINT_VALUE[symbol];
+  if (!pv || !(riskUsd > 0) || !(position_size > 0) || !(entry_price > 0)) return null;
+  const tick = TICK[symbol] || 0.01;
+  const points = Math.round(riskUsd / (pv * position_size) / tick) * tick;
+  const sl = direction === "Short" ? entry_price + points : entry_price - points;
+  return Math.round(sl / tick) * tick;
+};
+
 /** "MNQH27" / "CON.F.US.MNQ.H27" / "/MNQH7" -> "MNQ" */
 const cleanSymbol = (raw) => {
   const s = String(raw || "").trim().toUpperCase();
@@ -120,7 +140,7 @@ const cleanSymbol = (raw) => {
   return s.replace(/^\//, "").replace(/[FGHJKMNQUVXZ]\d{1,2}$/, "") || s;
 };
 
-export const parseTopstepXFile = (buffer, { timeZone } = {}) => {
+export const parseTopstepXFile = (buffer, { timeZone, riskUsd } = {}) => {
   // raw: keep date cells as the text TopstepX wrote, so no zone is guessed for us
   const wb = XLSX.read(buffer, { type: "buffer", raw: true });
   const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: "" });
@@ -150,14 +170,20 @@ export const parseTopstepXFile = (buffer, { timeZone } = {}) => {
       const side = String(get(row, "side") ?? "").trim().toLowerCase();
       const id = String(get(row, "id") ?? "").trim();
       const symbol = cleanSymbol(contract);
+      const direction = side.startsWith("s") || side === "1" || side === "ask" ? "Short" : "Long";
+      const entryPrice = toNum(get(row, "entryPrice")) ?? 0;
+      const size = Math.abs(toNum(get(row, "size")) ?? 0);
+      const stop = stopFromRisk({ symbol, direction, entry_price: entryPrice, position_size: size }, riskUsd);
 
       return {
         symbol,
-        direction: side.startsWith("s") || side === "1" || side === "ask" ? "Short" : "Long",
+        direction,
         entry_date: entryDate,
-        entry_price: toNum(get(row, "entryPrice")) ?? 0,
-        position_size: Math.abs(toNum(get(row, "size")) ?? 0),
-        stop_loss: 0,
+        entry_price: entryPrice,
+        position_size: size,
+        // Planned risk -> stop; without it the stop stays empty to complete later
+        stop_loss: stop ?? 0,
+        ...(stop !== null && { risk_usd: riskUsd }),
         take_profit: null,
         risk_percent: 0,
         exit_date: exitDate,
