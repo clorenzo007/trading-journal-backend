@@ -20,7 +20,7 @@ const validZone = (tz) => {
  * Messages are English keys the frontend translates; `code` and `vars`
  * let it build the mismatch message in the user's language.
  */
-const parseBySource = (buffer, source, timeZone, riskUsd) => {
+export const parseBySource = (buffer, source, timeZone, riskUsd) => {
   const mismatch = (detected) =>
     Object.assign(
       new ImportFormatError(
