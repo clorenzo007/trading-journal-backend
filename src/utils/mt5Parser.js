@@ -162,6 +162,22 @@ const parseFxReplayRows = (header, rows) => {
     .filter(Boolean);
 };
 
+/** First-sheet rows of an uploaded file, as arrays of cells. */
+const readRows = (buffer) => {
+  const wb = XLSX.read(buffer, { type: "buffer" });
+  return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+};
+
+/** FX Replay CSV export -> trades, or null when the file isn't one. */
+export const parseFxReplayFile = (buffer) => {
+  const data = readRows(buffer);
+  const i = data.findIndex((row) => isFxReplayHeader(row));
+  return i === -1 ? null : parseFxReplayRows(data[i], data.slice(i + 1));
+};
+
+/** True when the file has FX Replay's header row. */
+export const looksLikeFxReplay = (buffer) => readRows(buffer).some((row) => isFxReplayHeader(row));
+
 /**
  * Parses an MT5 report (CSV or XLSX) and returns an array of trade objects.
  * 
