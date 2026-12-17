@@ -5,11 +5,14 @@ import Trade from "../models/Trade.js";
 // Creates a new trade for the authenticated user and active account.
 // Requires `req.account` to be set by `activeAccount` middleware.
 // =======================
+// Comments are only written through /review (they carry their author)
+const withoutComments = ({ comments, ...body } = {}) => body; // eslint-disable-line no-unused-vars
+
 export const createTrade = async (req, res) => {
   console.log("CREATE TRADE CONTROLLER - User:", req.user?._id, "Account:", req.account?._id);
   try {
     const trade = await Trade.create({
-      ...req.body,
+      ...withoutComments(req.body),
       user: req.user._id,
       account: req.account._id, // Scoped to active account
     });
@@ -71,7 +74,7 @@ export const updateTrade = async (req, res) => {
         user: req.user._id,
         account: req.account._id, // ✅ FIX
       },
-      req.body,
+      withoutComments(req.body),
       { new: true },
     );
 
