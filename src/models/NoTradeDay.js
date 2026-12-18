@@ -58,6 +58,18 @@ const NoTradeDaySchema = new mongoose.Schema(
     },
 
     notes: { type: String, trim: true },
+
+    // Optional market screenshots (stored in Cloudinary)
+    images: {
+      type: [
+        {
+          _id: false,
+          url: { type: String, required: true },
+          public_id: { type: String, required: true },
+        },
+      ],
+      default: [],
+    },
   },
   { timestamps: true },
 );

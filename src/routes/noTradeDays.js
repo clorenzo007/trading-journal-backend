@@ -6,7 +6,10 @@ import {
   createNoTradeDay,
   updateNoTradeDay,
   deleteNoTradeDay,
+  uploadNoTradeDayImages,
+  deleteNoTradeDayImage,
 } from "../controllers/noTradeDayController.js";
+import upload from "../middleware/upload.js";
 
 const router = express.Router();
 
@@ -22,5 +25,9 @@ router.get("/", getNoTradeDays);
 router.post("/", createNoTradeDay);
 router.put("/:id", updateNoTradeDay);
 router.delete("/:id", deleteNoTradeDay);
+
+// Screenshots (optional): append images / remove one by public_id (?public_id=...)
+router.post("/:id/images", upload.array("images", 10), uploadNoTradeDayImages);
+router.delete("/:id/images", deleteNoTradeDayImage);
 
 export default router;
