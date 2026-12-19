@@ -20,6 +20,9 @@ const protect = async (req, res, next) => {
 
     const user = await User.findById(decoded.id).select("-password");
     if (!user) return res.status(401).json({ error: "Not authorized" });
+    if (user.passwordChangedAt && decoded.iat * 1000 < user.passwordChangedAt.getTime()) {
+      return res.status(401).json({ error: "Not authorized" });
+    }
     if (user.active === false) {
       return res.status(403).json({ error: "User disabled" });
     }

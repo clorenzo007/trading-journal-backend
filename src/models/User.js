@@ -53,6 +53,38 @@ const userSchema = new mongoose.Schema(
       default: null,
       select: false,
     },
+
+    // ===========================================
+    // PASSWORD RECOVERY
+    // The emailed code is stored only as a SHA-256 hash. Attempts are
+    // counted so a 6-digit code cannot be brute-forced.
+    // ===========================================
+    resetPasswordCodeHash: {
+      type: String,
+      default: null,
+      select: false,
+    },
+    resetPasswordExpires: {
+      type: Date,
+      default: null,
+      select: false,
+    },
+    resetPasswordAttempts: {
+      type: Number,
+      default: 0,
+      select: false,
+    },
+    resetPasswordRequestedAt: {
+      type: Date,
+      default: null,
+      select: false,
+    },
+    // Tokens issued before this moment are rejected by authMiddleware,
+    // so changing the password signs out every other session.
+    passwordChangedAt: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true },
 );
@@ -66,6 +98,10 @@ userSchema.pre("save", async function (next) {
 
   const salt = await bcrypt.genSalt(10);
   this.password = await bcrypt.hash(this.password, salt);
+  if (!this.isNew) {
+    // 1s back so the token issued right after this save is still valid.
+    this.passwordChangedAt = new Date(Date.now() - 1000);
+  }
   next();
 });
 

@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import axios from "axios";
 
 /**
@@ -23,7 +24,7 @@ export async function sendEmail({ to, subject, html, text }) {
 
 /** Six-digit numeric code, as a string so leading zeros are preserved. */
 export function generateVerificationCode() {
-  return String(Math.floor(100000 + Math.random() * 900000));
+  return String(crypto.randomInt(100000, 1000000));
 }
 
 export async function sendVerificationCodeEmail(to, code) {
@@ -37,6 +38,22 @@ export async function sendVerificationCodeEmail(to, code) {
         <p style="color:#4b5563;font-size:14px;">Usá este código para activar tu cuenta de MIKI Trading Journal:</p>
         <div style="font-size:32px;font-weight:700;letter-spacing:6px;background:#f4f4f6;border-radius:10px;padding:16px;text-align:center;margin:16px 0;color:#111827;">${code}</div>
         <p style="color:#9ca3af;font-size:12px;">Vence en 15 minutos. Si no creaste esta cuenta, podés ignorar este email.</p>
+      </div>
+    `,
+  });
+}
+
+export async function sendPasswordResetEmail(to, code) {
+  await sendEmail({
+    to,
+    subject: "Recuperá tu contraseña — MIKI Trading",
+    text: `Tu código para crear una contraseña nueva es ${code}. Vence en 15 minutos. Si no lo pediste, ignorá este email: tu contraseña no cambia.`,
+    html: `
+      <div style="font-family:Arial,sans-serif;max-width:420px;margin:0 auto;padding:24px;">
+        <h2 style="margin:0 0 12px;color:#111827;">Recuperá tu contraseña</h2>
+        <p style="color:#4b5563;font-size:14px;">Usá este código para crear una contraseña nueva en MIKI Trading Journal:</p>
+        <div style="font-size:32px;font-weight:700;letter-spacing:6px;background:#f4f4f6;border-radius:10px;padding:16px;text-align:center;margin:16px 0;color:#111827;">${code}</div>
+        <p style="color:#9ca3af;font-size:12px;">Vence en 15 minutos. Si no pediste cambiar tu contraseña, ignorá este email: tu contraseña no cambia.</p>
       </div>
     `,
   });
