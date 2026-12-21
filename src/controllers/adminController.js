@@ -3,6 +3,34 @@ import Pattern from "../models/Pattern.js";
 import Setup from "../models/Setup.js";
 import ListItem from "../models/ListItem.js";
 import cloudinary from "../config/cloudinary.js";
+import mongoose from "mongoose";
+
+// Default execution mistakes. Their keys are the ones the frontend always used,
+// so trades saved before the list became editable keep their labels.
+export const DEFAULT_EXECUTION_MISTAKES = [
+  { key: "no_confirmation", value: "Entré sin confirmación" },
+  { key: "against_bias", value: "Entré contra el sesgo" },
+  { key: "wrong_direction", value: "Entré al revés" },
+  { key: "early_entry", value: "Entré antes de tiempo" },
+  { key: "moved_sl", value: "Moví el SL" },
+  { key: "early_exit", value: "Cerré antes del TP" },
+  { key: "oversized", value: "Arriesgué de más" },
+  { key: "missed_htf", value: "No vi un nivel de HTF" },
+];
+
+/** Creates the default execution mistakes the first time a user's list is read. */
+async function seedExecutionMistakes(userId) {
+  const exists = await ListItem.exists({ user: userId, type: "execution_mistake" });
+  if (exists) return;
+  try {
+    await ListItem.insertMany(
+      DEFAULT_EXECUTION_MISTAKES.map((m) => ({ ...m, user: userId, type: "execution_mistake" })),
+      { ordered: false },
+    );
+  } catch (err) {
+    if (err.code !== 11000) throw err; // a parallel request already seeded them
+  }
+}
 
 // ==========================
 // STRATEGIES
@@ -80,7 +108,10 @@ export const updateSetupsOrder = async (req, res) => {
 export const getListItems = async (req, res) => {
   try {
     const { type } = req.params;
-    const items = await ListItem.find({ user: req.user._id, type }).sort({ value: 1 });
+    if (type === "execution_mistake") await seedExecutionMistakes(req.user._id);
+    const items = await ListItem.find({ user: req.user._id, type }).sort(
+      type === "execution_mistake" ? { createdAt: 1, _id: 1 } : { value: 1 },
+    );
     res.json(items);
   } catch (err) {
     console.error("GET LIST ITEMS ERROR:", err);
@@ -97,6 +128,7 @@ export const createListItem = async (req, res) => {
       user: req.user._id,
       type,
       value,
+      ...(type === "execution_mistake" && { key: `custom_${new mongoose.Types.ObjectId()}` }),
     });
     await newItem.save();
     res.status(201).json(newItem);

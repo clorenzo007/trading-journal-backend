@@ -12,13 +12,19 @@ const ListItemSchema = new mongoose.Schema(
     type: {
       type: String,
       required: true,
-      enum: ["emotional_pre", "emotional_post", "reason_entry", "reason_exit"],
+      enum: ["emotional_pre", "emotional_post", "reason_entry", "reason_exit", "execution_mistake"],
       index: true,
     },
     // The actual value (e.g., "FOMO", "Pullback")
     value: {
       type: String,
       required: true,
+      trim: true,
+    },
+    // Stable id stored in trades (only for "execution_mistake": trade.review.mistakes
+    // keeps this key, so renaming the value doesn't break old trades).
+    key: {
+      type: String,
       trim: true,
     },
   },
