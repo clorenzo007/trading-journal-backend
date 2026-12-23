@@ -4,6 +4,7 @@ import User from "../models/User.js";
 import TradingAccount from "../models/TradingAccount.js";
 import Trade from "../models/Trade.js";
 import NoTradeDay from "../models/NoTradeDay.js";
+import MonthlyReview from "../models/MonthlyReview.js";
 import Strategy from "../models/Strategy.js";
 import Pattern from "../models/Pattern.js";
 import ListItem from "../models/ListItem.js";
@@ -85,6 +86,7 @@ export async function deleteUsersCascade(userIds) {
     ListItem.deleteMany({ user: { $in: ids } }),
     Setup.deleteMany({ user: { $in: ids } }),
     Concept.deleteMany({ user: { $in: ids } }),
+    MonthlyReview.deleteMany({ user: { $in: ids } }),
   ]);
   const result = await User.deleteMany({ _id: { $in: ids } });
 

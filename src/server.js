@@ -13,6 +13,7 @@ import setupRoutes from "./routes/setup.js";
 import conceptRoutes from "./routes/concept.js";
 import noTradeDayRoutes from "./routes/noTradeDays.js";
 import referenceRoutes from "./routes/references.js";
+import monthlyReviewRoutes from "./routes/monthlyReviews.js";
 import reviewRoutes from "./routes/review.js";
 import mongoose from "mongoose";
 
@@ -93,6 +94,7 @@ app.use("/concepts", conceptRoutes);
 app.use("/no-trade-days", noTradeDayRoutes);
 app.use("/references", referenceRoutes);
 app.use("/review", reviewRoutes);
+app.use("/monthly-reviews", monthlyReviewRoutes);
 app.use("/", uploadRoutes);
 
 // ================= START =================
