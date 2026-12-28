@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import cloudinary from "../config/cloudinary.js";
+import { deleteAccountFolders } from "./accountFolders.js";
 import User from "../models/User.js";
 import TradingAccount from "../models/TradingAccount.js";
 import Trade from "../models/Trade.js";
@@ -22,6 +23,8 @@ const toIds = (ids) => ids.map((id) => new mongoose.Types.ObjectId(String(id)));
 const tradeImageIds = (trades) =>
   trades.flatMap((t) => [t.entryImage?.public_id, t.reviewImage?.public_id, t.contextImage?.public_id]);
 
+const dayImageIds = (days) => days.flatMap((d) => (d.images || []).map((i) => i?.public_id));
+
 // Best effort: si Cloudinary falla, los datos igual se borran y queda en el log.
 async function destroyImages(publicIds) {
   const ids = [...new Set(publicIds.filter(Boolean))];
@@ -36,12 +39,12 @@ async function destroyImages(publicIds) {
 }
 
 /**
- * Borra las cuentas indicadas del usuario, con sus trades (e imágenes) y días sin trade.
+ * Borra las cuentas indicadas del usuario, con sus trades y días sin trade (e imágenes) y su carpeta en Cloudinary.
  * Devuelve las cuentas borradas y cuántos trades se fueron con ellas.
  */
 export async function deleteAccountsCascade(userId, accountIds) {
   const accounts = await TradingAccount.find({ _id: { $in: toIds(accountIds) }, userId })
-    .select("_id name status")
+    .select("_id name status imageFolder")
     .lean();
   if (accounts.length === 0) return { accounts: [], trades: 0 };
 
@@ -49,11 +52,13 @@ export async function deleteAccountsCascade(userId, accountIds) {
   const trades = await Trade.find({ account: { $in: ids } })
     .select("entryImage reviewImage contextImage")
     .lean();
+  const days = await NoTradeDay.find({ account: { $in: ids } }).select("images").lean();
 
   const tradeResult = await Trade.deleteMany({ account: { $in: ids } });
   await NoTradeDay.deleteMany({ account: { $in: ids } });
   await TradingAccount.deleteMany({ _id: { $in: ids } });
-  await destroyImages(tradeImageIds(trades));
+  await destroyImages([...tradeImageIds(trades), ...dayImageIds(days)]);
+  await deleteAccountFolders(accounts);
 
   return {
     accounts: accounts.map((a) => ({ _id: a._id, name: a.name })),
@@ -75,7 +80,11 @@ export async function deleteUsersCascade(userIds) {
     Concept.find({ user: { $in: ids } }).select("image images").lean(),
   ]);
 
-  const accountIds = await TradingAccount.distinct("_id", { userId: { $in: ids } });
+  const accounts = await TradingAccount.find({ userId: { $in: ids } }).select("imageFolder").lean();
+  const accountIds = accounts.map((a) => a._id);
+  const days = await NoTradeDay.find({ $or: [{ user: { $in: ids } }, { account: { $in: accountIds } }] })
+    .select("images")
+    .lean();
 
   await Promise.all([
     Trade.deleteMany({ $or: [{ user: { $in: ids } }, { account: { $in: accountIds } }] }),
@@ -92,9 +101,11 @@ export async function deleteUsersCascade(userIds) {
 
   await destroyImages([
     ...tradeImageIds(trades),
+    ...dayImageIds(days),
     ...setups.flatMap((s) => [s.theoryImage?.public_id, s.exampleImage?.public_id]),
     ...concepts.flatMap((c) => [c.image?.public_id, ...(c.images || []).map((i) => i?.public_id)]),
   ]);
+  await deleteAccountFolders(accounts);
 
   return { users: result.deletedCount };
 }

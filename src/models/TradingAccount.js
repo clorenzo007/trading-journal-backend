@@ -28,6 +28,9 @@ const tradingAccountSchema = new mongoose.Schema(
     currency: { type: String, default: "USD" },
     accountNumber: String,
     initialBalance: { type: Number, default: 0 },
+
+    // Cloudinary folder with this account's screenshots (set by the server)
+    imageFolder: String,
     
     // Dates
     creationDate: { type: Date },

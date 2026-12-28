@@ -1,15 +1,19 @@
 import Trade from "../models/Trade.js";
 import cloudinary from "../config/cloudinary.js";
+import { tradeImageFolder } from "../services/accountFolders.js";
 
 // ================= ENTRY IMAGE UPLOAD =================
-// Uploads an entry screenshot to Cloudinary ("trading-journal/entries").
+// Uploads an entry screenshot to the trade's account folder in Cloudinary.
 // Deletes previous image if it exists to keep storage clean.
 export const uploadEntryImage = async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: "No file uploaded" });
 
+    const folder = await tradeImageFolder(req.params.id, req.user._id, "entries");
+    if (!folder) return res.status(404).json({ error: "Trade not found" });
+
     const result = await cloudinary.uploader.upload_stream(
-      { folder: "trading-journal/entries" },
+      { folder },
       async (error, uploaded) => {
         if (error) return res.status(500).json({ error: "Cloudinary error" });
 
@@ -51,8 +55,11 @@ export const uploadReviewImage = async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: "No file uploaded" });
 
+    const folder = await tradeImageFolder(req.params.id, req.user._id, "reviews");
+    if (!folder) return res.status(404).json({ error: "Trade not found" });
+
     const result = await cloudinary.uploader.upload_stream(
-      { folder: "trading-journal/reviews" },
+      { folder },
       async (error, uploaded) => {
         if (error) return res.status(500).json({ error: "Cloudinary error" });
 
@@ -143,8 +150,11 @@ export const uploadContextImage = async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: "No file uploaded" });
 
+    const folder = await tradeImageFolder(req.params.id, req.user._id, "context");
+    if (!folder) return res.status(404).json({ error: "Trade not found" });
+
     const result = cloudinary.uploader.upload_stream(
-      { folder: "trading-journal/context" },
+      { folder },
       async (error, uploaded) => {
         if (error) return res.status(500).json({ error: "Cloudinary error" });
 

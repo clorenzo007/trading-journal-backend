@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { buildAccountFolder, createAccountFolders } from "../services/accountFolders.js";
 import { deleteAccountsCascade } from "../services/cleanup.js";
 import TradingAccount from "../models/TradingAccount.js";
 
@@ -30,7 +31,10 @@ export const createAccount = async (req, res) => {
     const creationDate = req.body.creationDate ? new Date(req.body.creationDate) : undefined;
     const meltingDate = req.body.meltingDate ? new Date(req.body.meltingDate) : undefined;
 
+    const _id = new mongoose.Types.ObjectId();
     const account = await TradingAccount.create({
+      _id,
+      imageFolder: buildAccountFolder({ _id, name }),
       userId: req.user.id,
       name,
       accountType: req.body.accountType || "real",
@@ -42,6 +46,8 @@ export const createAccount = async (req, res) => {
       meltingDate,
       status: "active", // las cuentas nuevas arrancan activas; puede haber varias
     });
+
+    createAccountFolders(account); // in the background: it doesn't delay or block the new account
 
     return res.json(account);
   } catch (err) {
@@ -89,6 +95,7 @@ export const updateAccount = async (req, res) => {
     const { id } = req.params;
 
     const updates = { ...req.body };
+    delete updates.imageFolder; // only the server decides where images go
     if (typeof updates.name === "string") updates.name = updates.name.trim();
 
     if (updates.creationDate === "") updates.creationDate = null;
