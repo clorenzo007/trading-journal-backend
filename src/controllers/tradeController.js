@@ -1,4 +1,5 @@
 import Trade from "../models/Trade.js";
+import { destroyTradeImages } from "../services/cleanup.js";
 
 // =======================
 // CREATE TRADE
@@ -89,6 +90,15 @@ export const updateTrade = async (req, res) => {
   }
 };
 
+// The trades are already gone at this point, so an error here is only logged.
+async function cleanUpImages(trades) {
+  try {
+    await destroyTradeImages(trades);
+  } catch (err) {
+    console.error("DELETE TRADE IMAGES ERROR:", err);
+  }
+}
+
 // =======================
 // DELETE
 // =======================
@@ -104,6 +114,7 @@ export const deleteTrade = async (req, res) => {
       return res.status(404).json({ error: "Trade not found" });
     }
 
+    await cleanUpImages([trade]);
     res.json({ success: true });
   } catch (err) {
     console.error("DELETE TRADE ERROR:", err);
@@ -121,12 +132,15 @@ export const deleteTrades = async (req, res) => {
       return res.status(400).json({ error: "No IDs provided" });
     }
 
-    const result = await Trade.deleteMany({
+    const filter = {
       _id: { $in: ids },
       user: req.user._id,
       account: req.account._id,
-    });
+    };
+    const trades = await Trade.find(filter).select("entryImage reviewImage contextImage").lean();
+    const result = await Trade.deleteMany(filter);
 
+    await cleanUpImages(trades);
     res.json({ success: true, count: result.deletedCount });
   } catch (err) {
     console.error("BULK DELETE TRADES ERROR:", err);
