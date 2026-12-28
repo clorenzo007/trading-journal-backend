@@ -1,12 +1,13 @@
 import NoTradeDay from "../models/NoTradeDay.js";
 import cloudinary from "../config/cloudinary.js";
+import { accountImageFolder } from "../services/accountFolders.js";
 
 const MAX_IMAGES = 10;
 
-function uploadBuffer(file) {
+function uploadBuffer(file, folder) {
   return new Promise((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream(
-      { folder: "trading-journal/no-trade-days", resource_type: "image" },
+      { folder, resource_type: "image" },
       (error, result) => {
         if (error) reject(error);
         else resolve({ url: result.secure_url, public_id: result.public_id });
@@ -145,7 +146,8 @@ export const uploadNoTradeDayImages = async (req, res) => {
       return res.status(400).json({ error: `Maximum ${MAX_IMAGES} images per day` });
     }
 
-    const uploaded = await Promise.all(files.map(uploadBuffer));
+    const folder = await accountImageFolder(req.account, "no-trade-days");
+    const uploaded = await Promise.all(files.map((file) => uploadBuffer(file, folder)));
     day.images = [...(day.images || []), ...uploaded];
     await day.save();
     res.json(day);
