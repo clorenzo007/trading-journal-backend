@@ -39,6 +39,22 @@ async function destroyImages(publicIds) {
 }
 
 /**
+ * Borra de Cloudinary las imágenes de trades ya eliminados de la base.
+ * Si otro trade todavía usa la misma imagen, se conserva.
+ */
+export async function destroyTradeImages(trades) {
+  const ids = [...new Set(tradeImageIds(trades).filter(Boolean))];
+  if (ids.length === 0) return;
+  const inUse = await Trade.find({
+    $or: ["entryImage", "reviewImage", "contextImage"].map((f) => ({ [`${f}.public_id`]: { $in: ids } })),
+  })
+    .select("entryImage reviewImage contextImage")
+    .lean();
+  const keep = new Set(tradeImageIds(inUse));
+  await destroyImages(ids.filter((id) => !keep.has(id)));
+}
+
+/**
  * Borra las cuentas indicadas del usuario, con sus trades y días sin trade (e imágenes) y su carpeta en Cloudinary.
  * Devuelve las cuentas borradas y cuántos trades se fueron con ellas.
  */
